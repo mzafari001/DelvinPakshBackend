@@ -14,33 +14,32 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
-app.MapGet("/heloo", () =>
+
+
+app.MapGet("/api/v1/products/list", () =>
 
 {
-    return " salam";
+    return " list";
 });
+app.MapPost("/api/v1/products/create", () =>
+
+{
+    return " create";
+});
+app.MapPut("/api/v1/products/update", () =>
+
+{
+    return " update";
+});
+app.MapDelete("/api/v1/products/remove", () =>
+
+{
+    return " remove";
+});
+
+
 
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
+
