@@ -1,0 +1,6 @@
+@DelvinPakhshBackend_HostAddress = http://localhost:5206
+
+GET {{DelvinPakhshBackend_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
