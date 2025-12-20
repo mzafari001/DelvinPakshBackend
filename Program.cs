@@ -35,7 +35,7 @@ builder.Services.AddDbContext<DelvinDB>();
                 IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("fddddddddgffffffffffjhhiyiu****ly5fdfrd$hgfjgtf5KGjghjfjfjhjyjrtyytyyy"))
             };
         });
-        //شفاف شدن ماکنزیم اتنتیکیشن
+    
         builder.Services.AddAuthorization();
 var app = builder.Build();
 app.UseAuthentication();
@@ -66,8 +66,6 @@ app.MapGet("api/v1/products/list", async ([FromServices] DelvinDB db) =>
 {
 
     var result = await db.Products.Select(p => new ProductListDto
-    //جدول بوکز رو به اسم بی در نظر میگیره
-    //یعنی آی دی رو از جدول بوکز اصلا نخوندیم
     {
         Id = p.Guid,
         Name = p.Name,
