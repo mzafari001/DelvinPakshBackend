@@ -1,9 +1,18 @@
 using System.Data.Common;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
 using DelvinPakhshBackend.Dbcontextes;
+using DelvinPakhshBackend.DTOs.Auth;
 using DelvinPakhshBackend.DTOs.Common;
 using DelvinPakhshBackend.DTOs.Products;
 using DelvinPakhshBackend.Entities;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Scalar.AspNetCore;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,12 +21,33 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 builder.Services.AddCors();
 builder.Services.AddDbContext<DelvinDB>();
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer(options =>
+        {
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidateAudience = true,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+                ValidIssuer = "delvin.pakhsh.ir",
+                ValidAudience = "delvin.pakhsh.ir",
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("fddddddddgffffffffffjhhiyiu****ly5fdfrd$hgfjgtf5KGjghjfjfjhjyjrtyytyyy"))
+            };
+        });
+        //شفاف شدن ماکنزیم اتنتیکیشن
+        builder.Services.AddAuthorization();
 var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapScalarApiReference();
+
+
 }
 app.UseCors(policy =>
 {
@@ -31,11 +61,11 @@ app.UseHttpsRedirection();
 
 
 
-app.MapGet("api/v1/products/list", ([FromServices] DelvinDB db) =>
+app.MapGet("api/v1/products/list", async ([FromServices] DelvinDB db) =>
 
 {
 
-    return db.Products.Select(p => new ProductListDto
+    var result = await db.Products.Select(p => new ProductListDto
     //جدول بوکز رو به اسم بی در نظر میگیره
     //یعنی آی دی رو از جدول بوکز اصلا نخوندیم
     {
@@ -45,9 +75,10 @@ app.MapGet("api/v1/products/list", ([FromServices] DelvinDB db) =>
         Description = p.Description,
         ImageUrl = p.ImageUrl
 
-    }).ToList();
-});
-app.MapPost("api/v1/products/create", (
+    }).ToListAsync();
+    return result;
+}).RequireAuthorization();
+app.MapPost("api/v1/products/create", async (
     [FromServices] DelvinDB db,
     [FromBody] ProductAddDto productAddDto) =>
 
@@ -61,21 +92,21 @@ app.MapPost("api/v1/products/create", (
         ImageUrl = productAddDto.Description
 
     };
-    db.Products.Add(product);
-    db.SaveChanges();
+    await db.Products.AddAsync(product);
+    await db.SaveChangesAsync();
     return new CommandResultDto
     {
         Message = "found",
         Successfull = true
     };
-});
-app.MapPut("api/v1/products/update/{guid}", (
+}).RequireAuthorization();
+app.MapPut("api/v1/products/update/{guid}", async (
     [FromServices] DelvinDB db,
     [FromRoute] string guid,
     [FromBody] ProductUpdateDto productUpdateDto) =>
 
 {
-    var p = db.Products.FirstOrDefault(m => m.Guid == guid);
+    var p = await db.Products.FirstOrDefaultAsync(m => m.Guid == guid);
     if (p == null)
     // var p = db.Products.Find(id);
     // if (p == null)
@@ -90,20 +121,20 @@ app.MapPut("api/v1/products/update/{guid}", (
     p.Price = productUpdateDto.Price;
     p.Description = productUpdateDto.Description;
     p.ImageUrl = productUpdateDto.ImageUrl;
-    db.SaveChanges();
+    await db.SaveChangesAsync();
     return new CommandResultDto
     {
         Message = "  found",
         Successfull = true
     };
-});
-app.MapDelete("api/v1/products/remove/{guid}", (
+}).RequireAuthorization();
+app.MapDelete("api/v1/products/remove/{guid}", async (
     [FromServices] DelvinDB db,
     [FromRoute] string guid) =>
 
 {
 
-    var product = db.Products.FirstOrDefault(m => m.Guid == guid);
+    var product = await db.Products.FirstOrDefaultAsync(m => m.Guid == guid);
     if (product == null)
     {
         return new CommandResultDto
@@ -113,16 +144,71 @@ app.MapDelete("api/v1/products/remove/{guid}", (
         };
     }
     db.Products.Remove(product);
-    db.SaveChanges();
-       return new CommandResultDto
+    await db.SaveChangesAsync();
+    return new CommandResultDto
     {
         Message = "  found",
         Successfull = true
     };
 
-});
+}).RequireAuthorization();
+app.MapPost("api/v1/auth/login", async Task<LoginResultDto> ([FromServices] DelvinDB db, [FromBody] LoginDto dto) =>
+        {
+            if (!await db.Admins.AnyAsync())
 
+            {
+                await db.Admins.AddAsync(new Admin
+                {
+                    Username = "admin",
+                    Password = "admin",
+                    Fullname = "modir"
+                });
+                //سیلد کردن جدول ادمین
+                await db.SaveChangesAsync();
+ 
 
+            }
+
+            var admin = await db.Admins.FirstOrDefaultAsync(m => m.Username == dto.Username && m.Password == dto.Password);
+            if (admin != null)
+            {
+                var claims = new[]
+                {
+                    // new Claim(JwtRegisteredClaimNames.Sub, username),
+                    // new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+                    new Claim("guid",admin.Guid),
+                    new Claim("fullname",admin.Fullname??"بی نام")
+                    };
+
+                var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("fddddddddgffffffffffjhhiyiu****ly5fdfrd$hgfjgtf5KGjghjfjfjhjyjrtyytyyy"));
+                
+                var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+              
+
+                var token = new JwtSecurityToken(
+                    //kare in object token sazie
+                    issuer: "delvin.pakhsh.ir",
+                    audience: "delvin.pakhsh.ir",
+                    claims: claims,
+                    expires: DateTime.Now.AddMinutes(30),
+                    signingCredentials: creds);
+                var tokenstring = new JwtSecurityTokenHandler().WriteToken(token);
+
+                return new LoginResultDto
+                {
+                    Token = tokenstring,
+                    Successfull = true
+
+                };
+            }
+            return new LoginResultDto
+            {
+
+                Successfull = false,
+                Message = "نام کاربری اشتباه"
+
+            };
+        });
 
 app.Run();
 
