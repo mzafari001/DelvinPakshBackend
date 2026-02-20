@@ -21,22 +21,22 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 builder.Services.AddCors();
 builder.Services.AddDbContext<DelvinDB>();
-        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-        .AddJwtBearer(options =>
-        {
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidateAudience = true,
-                ValidateLifetime = true,
-                ValidateIssuerSigningKey = true,
-                ValidIssuer = "delvin.pakhsh.ir",
-                ValidAudience = "delvin.pakhsh.ir",
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("fddddddddgffffffffffjhhiyiu****ly5fdfrd$hgfjgtf5KGjghjfjfjhjyjrtyytyyy"))
-            };
-        });
-    
-        builder.Services.AddAuthorization();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+.AddJwtBearer(options =>
+{
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        ValidIssuer = "delvin.pakhsh.ir",
+        ValidAudience = "delvin.pakhsh.ir",
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("fddddddddgffffffffffjhhiyiu****ly5fdfrd$hgfjgtf5KGjghjfjfjhjyjrtyytyyy"))
+    };
+});
+
+builder.Services.AddAuthorization();
 var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -58,7 +58,21 @@ app.UseCors(policy =>
 });
 app.UseHttpsRedirection();
 
+app.MapGet("api/v1/public/products/list", async ([FromServices] DelvinDB db) =>
 
+{
+
+    var result = await db.Products.Select(p => new ProductListDto
+    {
+        Id = p.Guid,
+        Name = p.Name,
+        Price = p.Price,
+        Description = p.Description,
+        ImageUrl = p.ImageUrl
+
+    }).ToListAsync();
+    return result;
+});
 
 
 app.MapGet("api/v1/products/list", async ([FromServices] DelvinDB db) =>
@@ -76,6 +90,8 @@ app.MapGet("api/v1/products/list", async ([FromServices] DelvinDB db) =>
     }).ToListAsync();
     return result;
 }).RequireAuthorization();
+
+
 app.MapPost("api/v1/products/create", async (
     [FromServices] DelvinDB db,
     [FromBody] ProductAddDto productAddDto) =>
@@ -163,7 +179,7 @@ app.MapPost("api/v1/auth/login", async Task<LoginResultDto> ([FromServices] Delv
                 });
                 //سیلد کردن جدول ادمین
                 await db.SaveChangesAsync();
- 
+
 
             }
 
@@ -174,21 +190,22 @@ app.MapPost("api/v1/auth/login", async Task<LoginResultDto> ([FromServices] Delv
                 {
                     // new Claim(JwtRegisteredClaimNames.Sub, username),
                     // new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+                    //داده حساس نباید تو کلیم باشه 
                     new Claim("guid",admin.Guid),
                     new Claim("fullname",admin.Fullname??"بی نام")
                     };
 
                 var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("fddddddddgffffffffffjhhiyiu****ly5fdfrd$hgfjgtf5KGjghjfjfjhjyjrtyytyyy"));
-                
+
                 var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-              
+
 
                 var token = new JwtSecurityToken(
                     //kare in object token sazie
                     issuer: "delvin.pakhsh.ir",
                     audience: "delvin.pakhsh.ir",
                     claims: claims,
-                    expires: DateTime.Now.AddMinutes(30),
+                    expires: DateTime.Now.AddMonths(6),
                     signingCredentials: creds);
                 var tokenstring = new JwtSecurityTokenHandler().WriteToken(token);
 
