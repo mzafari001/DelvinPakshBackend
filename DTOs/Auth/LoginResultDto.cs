@@ -7,4 +7,3 @@ namespace DelvinPakhshBackend.DTOs.Auth
         public string? Token { get; set; }
     }
 }
-//نتیجه لاگین این سه مورد رو برمیگردووه

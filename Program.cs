@@ -177,7 +177,6 @@ app.MapPost("api/v1/auth/login", async Task<LoginResultDto> ([FromServices] Delv
                     Password = "admin",
                     Fullname = "modir"
                 });
-                //سیلد کردن جدول ادمین
                 await db.SaveChangesAsync();
 
 
